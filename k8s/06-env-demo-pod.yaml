@@ -1,0 +1,32 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: env-demo
+  namespace: m2-project
+spec:
+  restartPolicy: Never
+  containers:
+    - name: demo
+      image: postgres:16-alpine
+      command:
+        - sh
+        - -c
+        - echo "APP_ENV=$APP_ENV"; echo "APP_NAME=$APP_NAME"; echo "API_KEY=$API_KEY"; sleep 3600
+      env:
+        # ConfigMap value as an environment variable
+        - name: APP_ENV
+          valueFrom:
+            configMapKeyRef:
+              name: app-settings
+              key: APP_ENV
+        - name: APP_NAME
+          valueFrom:
+            configMapKeyRef:
+              name: app-settings
+              key: APP_NAME
+        # Secret value as an environment variable
+        - name: API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: app-secret
+              key: API_KEY
