@@ -1,0 +1,68 @@
+﻿name: CI-CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-helm@v4
+      - name: Lint and render the Helm chart
+        run: |
+          helm lint ./myapp
+          helm template incident ./myapp > /dev/null
+
+  build-push:
+    needs: lint
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - name: Build and push backend
+        uses: docker/build-push-action@v6
+        with:
+          context: ./backend
+          push: true
+          tags: |
+            ${{ secrets.DOCKERHUB_USERNAME }}/incident-tracker-backend:${{ github.sha }}
+            ${{ secrets.DOCKERHUB_USERNAME }}/incident-tracker-backend:latest
+      - name: Build and push frontend
+        uses: docker/build-push-action@v6
+        with:
+          context: ./frontend
+          push: true
+          tags: |
+            ${{ secrets.DOCKERHUB_USERNAME }}/incident-tracker-frontend:${{ github.sha }}
+            ${{ secrets.DOCKERHUB_USERNAME }}/incident-tracker-frontend:latest
+
+  deploy:
+    needs: build-push
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-helm@v4
+      - uses: helm/kind-action@v1
+      - name: Deploy with Helm
+        run: |
+          helm upgrade --install incident ./myapp \
+            -n m2-project --create-namespace \
+            --set backend.tag=${{ github.sha }} \
+            --set frontend.tag=${{ github.sha }} \
+            --set ingress.enabled=false \
+            --wait --timeout 5m
+      - name: Verify deployment
+        run: |
+          kubectl get pods,svc,pvc -n m2-project
+          kubectl port-forward -n m2-project svc/frontend 8080:80 &
+          sleep 5
+          curl -f http://localhost:8080/
+          kubectl exec -n m2-project deploy/frontend -- wget -qO- http://backend:5000/api/stats
