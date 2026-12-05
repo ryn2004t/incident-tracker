@@ -1,0 +1,38 @@
+frontend:
+  image: rayanhub2/incident-tracker-frontend
+  tag: "1.0"
+  replicas: 3
+  service:
+    type: ClusterIP
+    port: 80
+
+backend:
+  image: rayanhub2/incident-tracker-backend
+  tag: "1.0"
+  replicas: 3
+  service:
+    type: ClusterIP
+    port: 5000
+
+db:
+  image: postgres
+  tag: 16-alpine
+  storage: 1Gi
+  port: 5432
+
+ingress:
+  enabled: true
+  className: nginx
+  host: incident.local
+
+# becomes the ConfigMap "app-config"
+config:
+  DB_HOST: db
+  DB_PORT: "5432"
+  DB_NAME: incidents
+  PORT: "5000"
+
+# becomes the Secret "db-secret" (override with --set, never commit a real password)
+secret:
+  POSTGRES_USER: postgres
+  POSTGRES_PASSWORD: changeme
