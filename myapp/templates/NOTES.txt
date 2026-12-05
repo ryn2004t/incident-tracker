@@ -1,0 +1,5 @@
+{{ .Chart.Name }} {{ .Chart.AppVersion }} deployed in namespace {{ .Release.Namespace }}.
+
+Open:         http://{{ .Values.ingress.host }}
+Check pods:   kubectl get pods -n {{ .Release.Namespace }}
+Scale:        helm upgrade {{ .Release.Name }} ./myapp -n {{ .Release.Namespace }} --set backend.replicas=5
